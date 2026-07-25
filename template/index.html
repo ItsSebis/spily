@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!-- new-game skill: replace title + description below -->
+    <title>GAME_TITLE — The Pile</title>
+    <meta name="description" content="GAME_DESCRIPTION" />
+    <link rel="stylesheet" href="./shell.css" />
+  </head>
+  <body>
+    <header class="pile-header">
+      <a href="/">&larr; The Pile</a>
+    </header>
+
+    <main class="pile-main" id="game">
+      <!-- new-game skill / game author: replace with the actual game markup -->
+      <h1>GAME_TITLE</h1>
+      <p>GAME_DESCRIPTION</p>
+
+      <button class="pile-button" id="share-button" type="button">
+        Share your result
+      </button>
+      <canvas class="pile-share-card" id="share-card" hidden></canvas>
+    </main>
+
+    <footer class="pile-footer">
+      <a href="/impressum">Impressum</a>
+      <a href="/datenschutz">Datenschutz</a>
+    </footer>
+
+    <script src="./analytics.js"></script>
+    <script src="./share-card.js"></script>
+    <script>
+      // Example wiring — replace resultText with the game's actual outcome.
+      var canvas = document.getElementById("share-card");
+      var shareButton = document.getElementById("share-button");
+      shareButton.addEventListener("click", function () {
+        canvas.hidden = false;
+        renderShareCard(canvas, {
+          title: "GAME_TITLE",
+          resultText: "Result goes here",
+        });
+      });
+      wireShareButton(shareButton, canvas, "the-pile-share-card.png");
+    </script>
+  </body>
+</html>

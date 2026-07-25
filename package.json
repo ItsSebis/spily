@@ -1,0 +1,12 @@
+{
+  "name": "the-pile",
+  "version": "0.0.0",
+  "private": true,
+  "scripts": {
+    "test:game": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.62.0",
+    "wrangler": "^4.114.0"
+  }
+}

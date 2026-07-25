@@ -1,0 +1,11 @@
+{
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  // new-game skill: set this to the game's slug, e.g. "terms-and-conditions"
+  "name": "GAME_SLUG",
+  "compatibility_date": "2026-07-25",
+  "assets": {
+    "directory": "./",
+  },
+  // Production route/custom-domain wiring (e.g. routes: ["thepile.example/games/GAME_SLUG/*"])
+  // is added per game at real deploy time, not here.
+}
