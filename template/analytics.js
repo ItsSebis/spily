@@ -5,7 +5,7 @@
 // game from depending on a service that can be down (.claude/rules/games.md).
 // Do not remove it, and do not await this.
 (function () {
-  var PILE_ANALYTICS_HOST = "https://analytics.sebis.net";
+  var PILE_ANALYTICS_HOST = "https://analysis.sebis.net";
 
   // From Umami: Settings -> Websites -> the website's ID.
   // Empty means the beacon does nothing at all, which is the correct inert

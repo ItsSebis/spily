@@ -9,7 +9,7 @@ split; this says *what runs where and how it ships*.
 sebis.net                    → Worker "spily-site"  (Custom Domain: index + legal pages)
 sebis.net/games/terms        → Worker "terms"       (301 → trailing slash)
 sebis.net/games/terms/*      → Worker "terms"
-analytics.sebis.net          → Coolify              (Umami, via Traefik)
+analysis.sebis.net           → Coolify              (Umami, via Traefik)
 coolify.sebis.net            → Coolify dashboard    (via Cloudflare Tunnel)
 refcoach.sebis.net           → Coolify              (unrelated, pre-existing)
 ```
@@ -20,11 +20,15 @@ keep normal routes and still win — a route runs *before* the Custom Domain
 worker, which sits behind it as the origin. Since each game answers from its own
 assets binding, `spily-site` is never reached for a game URL.
 
+No game depends on Coolify. The analytics beacon is fire-and-forget, swallows
+its own errors, and no-ops entirely while its website ID is unset — so the box
+being down cannot break a Tier 0 game.
+
 ### The apex needs a manual A record
 
 Adding the Custom Domain created an **AAAA record only**. The apex therefore
 answered nothing over IPv4, which is most visitors — while every other hostname
-on the zone (`refcoach`, `coolify`, `analytics`) answers both A and AAAA.
+on the zone (`refcoach`, `coolify`, `analysis`) answers both A and AAAA.
 
 So the apex needs a proxied `A` record for `@` pointing at `192.0.2.0`, the
 reserved originless placeholder, alongside the AAAA record the Custom Domain
@@ -42,10 +46,6 @@ curl -sS -o /dev/null -w "%{http_code}\n" \
 200 there while plain `curl https://sebis.net/` cannot connect means the Worker
 is fine and the problem is purely DNS. Compare `dig +short <host> A` against a
 hostname that works.
-
-No game depends on Coolify. The analytics beacon is fire-and-forget, swallows
-its own errors, and no-ops entirely while its website ID is unset — so the box
-being down cannot break a Tier 0 game.
 
 ## Deploying
 
@@ -126,26 +126,37 @@ Chosen over Plausible CE because Plausible needs Postgres *and* ClickHouse,
 which is a lot of resident memory for one Tier 0 game's pageview counter. Umami
 needs Postgres alone and is equally cookieless — no consent banner either way.
 
-Routing goes **through Traefik**, like `refcoach.sebis.net` already does. Do not
-tunnel or publish the app port directly: Traefik terminates TLS and routes by
-`Host` header, and bypassing it means bypassing Cloudflare too.
+Hostname is **`analysis.sebis.net`** (not `analytics` — easy to mistype, and
+the wrong one silently produces a Traefik 404 that looks like a broken config).
 
-1. Coolify → the Umami resource → **Domains** → `https://analytics.sebis.net`
-   → **Save**, then **Redeploy**. This is the step that makes Coolify write the
-   Traefik labels; without it Traefik has no router for the hostname and answers
-   404 no matter what DNS or the tunnel say.
-2. If the hostname goes through the Cloudflare Tunnel, its service URL must be
-   **`http://localhost:80`** (Traefik), not the app's own port. Traefik picks the
-   container from the `Host` header, which cloudflared preserves.
-3. Remove the direct port publish once Traefik serves it, so Umami is not
-   reachable by raw IP:port around Cloudflare.
-4. Log in and **change the default `admin` / `umami` password immediately**.
-5. Settings → Websites → add `sebis.net`, copy the website ID.
-6. Paste it into `PILE_ANALYTICS_WEBSITE_ID` in `analytics.js` — in
-   `shell/`, `template/` **and** `games/terms/`. The shell is copied, not
-   shared (`.claude/rules/games.md`), so all three need it.
+Routing goes **through Traefik**, like `refcoach.sebis.net` does. Do not publish
+the app port to the host: Traefik terminates TLS and routes by `Host` header, and
+a published port is reachable around Cloudflare entirely.
 
-Until step 6 the beacon returns immediately and sends nothing. That is
+Coolify side, already done and worth not "fixing":
+
+- The service application's domain is `https://analysis.sebis.net:3000`. The
+  `:3000` is Coolify's syntax for *which container port to route to*, not a
+  public port. Umami listens on 3000 internally and must keep doing so — this
+  field is correct as-is.
+- Coolify writes the Traefik labels from that field. Verify with the `Host`
+  header probe below; 302 means this half is fine.
+
+Remaining setup:
+
+1. Cloudflare Tunnel: the public hostname for `analysis.sebis.net` must point at
+   **`http://localhost:80`** (Traefik), never at `localhost:3000`. Traefik picks
+   the container from the `Host` header, which cloudflared preserves. Pointing a
+   tunnel at the app port skips Traefik, and a missing ingress rule for the
+   hostname surfaces as a Cloudflare 502.
+2. Remove the published host port 3000 once Traefik serves it.
+3. Log in and **change the default `admin` / `umami` password immediately**.
+4. Settings → Websites → add `sebis.net`, copy the website ID.
+5. Paste it into `PILE_ANALYTICS_WEBSITE_ID` in `analytics.js` — in `shell/`,
+   `template/` **and** `games/terms/`. The shell is copied, not shared
+   (`.claude/rules/games.md`), so all three need it.
+
+Until step 5 the beacon returns immediately and sends nothing. That is
 deliberate: better to count nothing than to fire a request at a half-configured
 endpoint on every pageview.
 
@@ -154,19 +165,32 @@ handbook §8 — they are ratios, not absolute counts.
 
 ### Debugging a hostname that will not route
 
-Ask Traefik directly, bypassing DNS and the tunnel:
+Split the problem in two. Ask Traefik directly first, bypassing DNS, Cloudflare
+and the tunnel — and check the spelling of the hostname before anything else,
+since a typo produces the same 404 as a genuine misconfiguration:
 
 ```sh
-curl -sS -o /dev/null -w "%{http_code}\n" -H "Host: analytics.sebis.net" http://<server-ip>/
+curl -sS -o /dev/null -w "%{http_code}\n" \
+  -H "Host: analysis.sebis.net" http://193.187.255.145/
 ```
 
-- **404** → Traefik has no router for that host. The domain is not set on the
-  Coolify resource, or it was set without a redeploy. Fix it in Coolify; DNS and
-  tunnel config are not the problem.
-- **502** on the public hostname but 404 here → the tunnel is reaching an origin
-  that is not answering, usually because its service URL points at an app port
-  instead of Traefik.
-- **200/302** → Traefik is fine; the problem is DNS, the tunnel route, or Access.
+- **404** → Traefik has no router for that host. Either the name is misspelled,
+  or the domain is not set on the Coolify resource, or it was set without a
+  redeploy. Coolify's problem; DNS and the tunnel are not involved.
+- **200/302** → the Coolify half is fine. Anything still broken on the public
+  hostname is DNS, the tunnel, or Access.
+
+Then the public hostname:
+
+```sh
+curl -sS -o /dev/null -w "%{http_code}\n" https://analysis.sebis.net/
+```
+
+- **502**, while the `Host` probe gives 302 → Cloudflare cannot get a usable
+  response from the origin. Usually the tunnel has no ingress rule for the
+  hostname, or its service URL points at an app port instead of Traefik on :80.
+- **404** here but 302 on the probe → traffic is reaching a different origin than
+  Traefik.
 
 ## Hygiene
 
