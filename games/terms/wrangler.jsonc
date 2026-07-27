@@ -1,0 +1,43 @@
+{
+  "$schema": "../node_modules/wrangler/config-schema.json",
+
+  // Top level is the local/dev shape: GAME_PREFIX empty, so worker.js is a
+  // no-op and "/" maps straight to index.html — which is what Playwright and
+  // `wrangler dev` expect. The name is deliberately NOT the production name,
+  // so a bare `wrangler deploy` (without --env production) cannot overwrite
+  // the live game.
+  "name": "terms-dev",
+  "compatibility_date": "2026-07-25",
+  "main": "worker.js",
+  "observability": { "enabled": true },
+  "assets": {
+    "directory": "./",
+    "binding": "ASSETS",
+  },
+  "vars": {
+    "GAME_PREFIX": "",
+  },
+
+  // Production: deploy with
+  //   npx wrangler deploy --config games/terms/wrangler.jsonc --env production
+  // `name`, `vars` and `routes` are non-inheritable in Wrangler, so they are
+  // repeated here rather than merged from above.
+  "env": {
+    "production": {
+      "name": "terms",
+      "vars": {
+        // Must match the route prefix below — worker.js strips it so the
+        // game's assets, which match on pathname 1:1, still resolve.
+        "GAME_PREFIX": "/games/terms",
+      },
+      "routes": [
+        // Both entries are needed: "/games/terms/*" does not match the
+        // slashless "/games/terms", and that is the URL people type and share.
+        // worker.js 301s it to the trailing-slash form.
+        { "pattern": "sebis.net/games/terms", "zone_name": "sebis.net" },
+        { "pattern": "sebis.net/games/terms/*", "zone_name": "sebis.net" },
+      ],
+      "observability": { "enabled": true },
+    },
+  },
+}

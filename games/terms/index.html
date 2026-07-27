@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Terms &amp; Conditions — The Pile</title>
+    <meta
+      name="description"
+      content="Ein einziges Häkchen. Vierzehn Klauseln. Kein Ausweg."
+    />
+
+    <!--
+      The growth model is "stranger clicks a shared link". Without these the
+      link renders as a bare URL in Slack/WhatsApp/X and nobody clicks it, so
+      these are load-bearing, not polish. og:image must be an absolute URL —
+      crawlers do not resolve relative paths.
+    -->
+    <link rel="canonical" href="https://sebis.net/games/terms/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="The Pile" />
+    <meta property="og:title" content="Terms &amp; Conditions" />
+    <meta
+      property="og:description"
+      content="Ein einziges Häkchen. Vierzehn Klauseln. Kein Ausweg."
+    />
+    <meta property="og:url" content="https://sebis.net/games/terms/" />
+    <meta property="og:image" content="https://sebis.net/games/terms/og.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="./shell.css" />
+    <link rel="stylesheet" href="./terms.css" />
+  </head>
+  <body>
+    <header class="pile-header">
+      <a href="/">&larr; The Pile</a>
+    </header>
+
+    <main class="pile-main" id="game">
+      <h1>Terms &amp; Conditions</h1>
+      <p class="terms-intro">
+        Ein einziges Häkchen. Vierzehn Klauseln. Kein Ausweg.
+      </p>
+
+      <form class="terms-form" id="terms-form" autocomplete="off">
+        <div>
+          <label for="full-name"
+            >Ihr vollständiger rechtsverbindlicher Name</label
+          >
+          <input type="text" id="full-name" name="full-name" />
+        </div>
+
+        <div class="terms-accept-row">
+          <input type="checkbox" id="accept-checkbox" />
+          <label for="accept-checkbox"
+            >Ich akzeptiere die Allgemeinen Geschäftsbedingungen</label
+          >
+        </div>
+        <p class="terms-intro" id="accept-hint">
+          (Wird erst wirksam, sobald alle 14 Klauseln unten erfüllt sind.)
+        </p>
+      </form>
+
+      <div class="clause-list" id="clause-list">
+        <!-- Clause 1 -->
+        <article class="clause" id="clause-1" data-clause="1" hidden>
+          <p class="clause-title">Klausel 1</p>
+          <p class="clause-body">
+            Ihr Name muss mindestens 2 Zeichen enthalten.
+          </p>
+        </article>
+
+        <!-- Clause 2 -->
+        <article class="clause" id="clause-2" data-clause="2" hidden>
+          <p class="clause-title">Klausel 2</p>
+          <p class="clause-body">
+            Ihr Name muss das Wort „der“, „die“ oder „das“ enthalten (vgl.
+            Unterklausel 4.2b).
+          </p>
+        </article>
+
+        <!-- Clause 3 -->
+        <article class="clause" id="clause-3" data-clause="3" hidden>
+          <p class="clause-title">Klausel 3</p>
+          <p class="clause-body">
+            Ihr Name darf keine drei aufeinanderfolgenden Kleinbuchstaben-Vokale
+            enthalten (hausinterner Lesbarkeits-Standard).
+          </p>
+        </article>
+
+        <!-- Clause 4 -->
+        <article class="clause" id="clause-4" data-clause="4" hidden>
+          <p class="clause-title">Klausel 4</p>
+          <p class="clause-body">
+            Ihr Name muss das heutige Datum (der <span id="today-day"></span>.)
+            enthalten — ausgeschrieben in
+            <strong>Groß­buchstaben</strong>-römischen Zahlen. Beispiel: der
+            <span id="example-day"></span>. wäre „<span
+              id="example-roman"
+            ></span
+            >“.
+          </p>
+        </article>
+
+        <!-- Clause 5 -->
+        <article class="clause" id="clause-5" data-clause="5" hidden>
+          <p class="clause-title">Klausel 5</p>
+          <p class="clause-body">
+            Sie bestätigen, den Anhang vollständig gelesen zu haben.
+          </p>
+          <div class="scroll-box" id="scroll-box"></div>
+          <div class="pagination-row">
+            <span id="page-indicator"></span>
+            <button
+              type="button"
+              class="pile-button pile-button-small"
+              id="next-page-button"
+              disabled
+            >
+              Weiter &rarr;
+            </button>
+          </div>
+          <div class="fleeing-checkbox-wrap">
+            <input type="checkbox" id="read-47-checkbox" />
+            <label for="read-47-checkbox">Ich habe den Anhang gelesen</label>
+          </div>
+        </article>
+
+        <!-- Clause 6 -->
+        <article class="clause" id="clause-6" data-clause="6" hidden>
+          <p class="clause-title">Klausel 6</p>
+          <p class="clause-body">
+            Ihr Name darf das Wort „der“, „die“ oder „das“
+            <strong>nicht</strong>
+            enthalten — außer versteckt innerhalb eines anderen Wortes (z. B.
+            „Anderson“).
+          </p>
+        </article>
+
+        <!-- Clause 7 -->
+        <article class="clause" id="clause-7" data-clause="7" hidden>
+          <p class="clause-title">Klausel 7</p>
+          <p class="clause-body">
+            Die Buchstabenwerte Ihres Namens (A=1 … Z=26, Summe) müssen eine
+            Primzahl ergeben.
+          </p>
+        </article>
+
+        <!-- Clause 8 -->
+        <article class="clause" id="clause-8" data-clause="8" hidden>
+          <p class="clause-title">Klausel 8</p>
+          <p class="clause-body" id="captcha-prompt">
+            Wählen Sie alle Felder mit Ampeln aus.
+          </p>
+          <div class="captcha-grid" id="captcha-grid"></div>
+          <p class="captcha-hint" id="captcha-hint"></p>
+          <button type="button" class="pile-button" id="not-a-robot-button">
+            Ich bin kein Roboter
+          </button>
+        </article>
+
+        <!-- Clause 9 -->
+        <article class="clause" id="clause-9" data-clause="9" hidden>
+          <p class="clause-title">Klausel 9</p>
+          <p class="clause-body">
+            Ihr gesetzliches Widerrufsrecht verfällt in
+            <span class="countdown" id="countdown">0:09</span>. Schauen Sie weg,
+            wenn es knapp wird.
+          </p>
+        </article>
+
+        <!-- Clause 10 -->
+        <article class="clause" id="clause-10" data-clause="10" hidden>
+          <p class="clause-title">Klausel 10</p>
+          <p class="clause-body">
+            Benennen Sie einen Zeugen. Dessen Name darf keinen einzigen
+            Buchstaben mit Ihrem eigenen Namen teilen.
+          </p>
+          <input type="text" id="witness-name" placeholder="Name des Zeugen" />
+          <p class="captcha-hint" id="witness-hint"></p>
+        </article>
+
+        <!-- Clause 11 -->
+        <article class="clause" id="clause-11" data-clause="11" hidden>
+          <p class="clause-title">Klausel 11</p>
+          <p class="clause-body">
+            Zeichnen Sie Ihre Initialen zur Bestätigung der Schiedsklausel
+            (mind. zwei Linien — ein einzelner Strich zählt nicht).
+          </p>
+          <canvas
+            class="signature-pad"
+            id="signature-pad"
+            width="200"
+            height="110"
+          ></canvas>
+        </article>
+
+        <!-- Clause 12 -->
+        <article class="clause" id="clause-12" data-clause="12" hidden>
+          <p class="clause-title">Klausel 12</p>
+          <p class="clause-body">
+            Sie haben das Recht auf Einspruch. Erheben Sie ihn, tragen Sie eine
+            Begründung ein, und ziehen Sie den Einspruch anschließend wieder
+            zurück, um fortzufahren. Ein aktiver Einspruch setzt außerdem
+            Klausel 4 und Klausel 7 vorübergehend außer Kraft.
+          </p>
+          <div class="dispute-toggle-row">
+            <input type="checkbox" id="dispute-toggle" />
+            <label for="dispute-toggle">Einspruch erheben</label>
+          </div>
+          <div id="dispute-justification-wrap" hidden>
+            <input
+              type="text"
+              id="dispute-justification"
+              placeholder="Begründung des Einspruchs"
+            />
+          </div>
+        </article>
+
+        <!-- Clause 13 -->
+        <article class="clause" id="clause-13" data-clause="13" hidden>
+          <p class="clause-title">Klausel 13</p>
+          <p class="clause-body">
+            <span class="hidden-clause-text" id="hidden-clause-text"
+              >Sie erhalten außerdem einen wöchentlichen Newsletter zur
+              Rasenpflege.</span
+            >
+          </p>
+          <div id="clause-13-checkbox-wrap" hidden>
+            <input type="checkbox" id="clause-13-checkbox" />
+            <label for="clause-13-checkbox"
+              >Ich bestätige, den vorstehenden Absatz gelesen zu haben</label
+            >
+          </div>
+          <p class="captcha-hint" id="clause-13-hint">
+            Markieren Sie den Text oben, um fortzufahren.
+          </p>
+        </article>
+
+        <!-- Clause 14 -->
+        <article class="clause" id="clause-14" data-clause="14" hidden>
+          <p class="clause-title">Klausel 14 (Schlussklausel)</p>
+          <p class="clause-body">
+            Sämtliche vorstehenden Klauseln gelten fort. Zusätzlich: Liest man
+            die Wörter Ihres Namens in umgekehrter Reihenfolge, muss exakt
+            dieselbe Wortfolge herauskommen (mind. 3 Wörter).
+          </p>
+        </article>
+      </div>
+
+      <button class="pile-button" id="share-button" type="button" disabled>
+        Vertrag abschließen &amp; teilen
+      </button>
+      <canvas class="pile-share-card" id="share-card" hidden></canvas>
+
+      <section class="contract-section" id="contract-section" hidden>
+        <p>Vertrag angenommen. Alle 14 Klauseln simultan erfüllt.</p>
+      </section>
+    </main>
+
+    <footer class="pile-footer">
+      <a href="/impressum">Impressum</a>
+      <a href="/datenschutz">Datenschutz</a>
+    </footer>
+
+    <script src="./analytics.js"></script>
+    <script src="./share-card.js"></script>
+    <script src="./terms.js"></script>
+  </body>
+</html>

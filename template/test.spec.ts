@@ -39,3 +39,49 @@ test("mobile viewport renders without horizontal overflow", async ({
   const viewportWidth = await page.evaluate(() => window.innerWidth);
   expect(bodyWidth).toBeLessThanOrEqual(viewportWidth);
 });
+
+// A shared link that renders as a bare URL gets no clicks, and the whole growth
+// model is strangers clicking shared links — so this is a shipping requirement,
+// not a nice-to-have. og:image has to be absolute; crawlers do not resolve
+// relative paths. Keep this test; do not weaken it per game.
+test("has the share metadata a link preview needs", async ({ page }) => {
+  await page.goto("/");
+
+  const content = async (selector: string) =>
+    await page.locator(selector).getAttribute("content");
+
+  expect(await content('meta[property="og:title"]')).toBeTruthy();
+  expect(await content('meta[property="og:description"]')).toBeTruthy();
+  expect(await content('meta[name="twitter:card"]')).toBe(
+    "summary_large_image",
+  );
+
+  const image = await content('meta[property="og:image"]');
+  expect(image).toBe("https://sebis.net/games/GAME_SLUG/og.png");
+
+  const canonical = await page
+    .locator('link[rel="canonical"]')
+    .getAttribute("href");
+  expect(canonical).toBe("https://sebis.net/games/GAME_SLUG/");
+
+  // The image itself must actually exist and be served. Generate it with:
+  //   node tools/make-og-image.mjs games/GAME_SLUG "GAME_TITLE" "result text"
+  const response = await page.request.get("/og.png");
+  expect(response.status()).toBe(200);
+  expect(response.headers()["content-type"]).toContain("image/png");
+});
+
+// assets.directory is the game directory itself, so anything not excluded by
+// .assetsignore ships publicly — including this file, which spells out the
+// game's solution. Never delete this test.
+test("does not serve its own source or config", async ({ page }) => {
+  for (const path of [
+    "/test.spec.ts",
+    "/wrangler.jsonc",
+    "/worker.js",
+    "/.assetsignore",
+  ]) {
+    const response = await page.request.get(path);
+    expect(response.status(), `${path} must not be public`).toBe(404);
+  }
+});

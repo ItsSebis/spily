@@ -1,0 +1,55 @@
+# Template for a game's deploy workflow.
+#
+# The new-game skill copies this to .github/workflows/deploy-GAME_SLUG.yml and
+# replaces GAME_SLUG throughout. It lives here rather than in .github/ so it
+# cannot accidentally run as a workflow itself.
+#
+# One workflow per game, never a shared matrix: a shared file would have to be
+# touched for every new game, which is exactly the coupling
+# .claude/rules/games.md warns about. The paths filter is also what keeps
+# shipped games frozen in practice — a frozen game's files never change, so its
+# workflow never runs, so it is never redeployed.
+name: Deploy GAME_SLUG
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "games/GAME_SLUG/**"
+      - ".github/workflows/deploy-GAME_SLUG.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-GAME_SLUG
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - run: npx playwright install --with-deps chromium
+
+      # The gate. playwright.config.ts starts its own `wrangler dev` and already
+      # has reuseExistingServer: !process.env.CI, so CI gets a clean server.
+      # A red test here means no deploy happens at all.
+      - name: Smoke test
+        run: npx playwright test
+        env:
+          GAME_DIR: games/GAME_SLUG
+
+      - uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: 50fc7af9b9f3e256b5662c3cf6227ad4
+          command: deploy --config games/GAME_SLUG/wrangler.jsonc --env production

@@ -1,0 +1,42 @@
+# Deploys the index page and the legal pages.
+#
+# One workflow per deployable unit, never a shared matrix: a shared file would
+# have to be touched for every new game, which is exactly the coupling
+# .claude/rules/games.md warns about. Here a push that only changes a game
+# cannot trigger this workflow at all.
+name: Deploy site
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "spily-site/**"
+      - ".github/workflows/deploy-site.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-site
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: spily-site/package-lock.json
+
+      - run: npm ci
+        working-directory: spily-site
+
+      - uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: 50fc7af9b9f3e256b5662c3cf6227ad4
+          workingDirectory: spily-site

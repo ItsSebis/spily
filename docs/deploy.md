@@ -1,0 +1,164 @@
+# Deploy runbook
+
+Companion to `docs/pile-handbook.md` §1. The handbook says *why* the hosting is
+split; this says *what runs where and how it ships*.
+
+## Topology
+
+```
+sebis.net                    → Worker "spily-site"  (Custom Domain: index + legal pages)
+sebis.net/games/terms        → Worker "terms"       (301 → trailing slash)
+sebis.net/games/terms/*      → Worker "terms"
+analytics.sebis.net          → Coolify              (Umami, via Traefik)
+coolify.sebis.net            → Coolify dashboard    (via Cloudflare Tunnel)
+refcoach.sebis.net           → Coolify              (unrelated, pre-existing)
+```
+
+The apex is a **Custom Domain**, not a `sebis.net/*` route: Cloudflare creates
+the DNS record and certificate itself, so nothing has to be added by hand and
+nothing on the VPS is involved. Games keep normal routes and still win — a route
+runs *before* the Custom Domain worker, which sits behind it as the origin.
+Since each game answers from its own assets binding, `spily-site` is never
+reached for a game URL.
+
+No game depends on Coolify. The analytics beacon is fire-and-forget, swallows
+its own errors, and no-ops entirely while its website ID is unset — so the box
+being down cannot break a Tier 0 game.
+
+## Deploying
+
+**Push to `main` is the deploy.** One workflow per deployable unit:
+
+| Workflow | Fires on changes to |
+|---|---|
+| `.github/workflows/deploy-site.yml` | `spily-site/**` |
+| `.github/workflows/deploy-terms.yml` | `games/terms/**` |
+
+Each game workflow runs its Playwright smoke test first and only deploys if it
+passes. New games get their workflow from `template/deploy-workflow.yml` via the
+`new-game` skill.
+
+There is no shared matrix workflow on purpose. A shared file would have to be
+edited for every new game — the coupling `.claude/rules/games.md` warns about —
+and the per-game `paths` filter is also what keeps shipped games frozen in
+practice: a frozen game's files never change, so its workflow never runs.
+
+### Required secret
+
+`CLOUDFLARE_API_TOKEN` in GitHub → Settings → Secrets and variables → Actions.
+Cloudflare token template **"Edit Cloudflare Workers"**, plus **Zone → DNS →
+Edit** on `sebis.net` so the Custom Domain can create its record. The account ID
+is hardcoded in the workflows; it is not a secret.
+
+### Manual fallback
+
+Still works, and is the escape hatch when CI is broken:
+
+```sh
+cd spily-site && npx wrangler deploy
+npx wrangler deploy --config games/terms/wrangler.jsonc --env production
+```
+
+`--env production` is not optional. Top level in each game's `wrangler.jsonc` is
+the dev shape — worker name `<slug>-dev`, empty `GAME_PREFIX`, no routes — so a
+bare `wrangler deploy` publishes a throwaway worker instead of overwriting the
+live game on its real routes. Add `--dry-run` to validate without publishing.
+
+## Verifying a game deploy
+
+```sh
+curl -sS -o /dev/null -w "%{http_code} %{redirect_url}\n" https://sebis.net/games/terms
+#   expect: 301 https://sebis.net/games/terms/
+
+curl -sS -o /dev/null -w "%{http_code}\n" https://sebis.net/games/terms/
+curl -sS -o /dev/null -w "%{http_code}\n" https://sebis.net/games/terms/og.png
+#   expect: 200, 200
+
+curl -sS -o /dev/null -w "%{http_code}\n" https://sebis.net/games/terms/test.spec.ts
+#   expect: 404 — the smoke test spells out the whole clause ladder
+```
+
+The 404 matters most. `assets.directory` is the game directory itself, so
+without `.assetsignore` the Playwright spec ships publicly and gives away the
+game. It is asserted in the smoke test too, but check it against the real deploy
+on every game.
+
+Link previews need a real client to verify — tags in the markup are not proof a
+crawler accepts them. Paste the URL into a chat app or use the Facebook Sharing
+Debugger.
+
+## Coolify
+
+**The Coolify MCP server in `.mcp.json` is read-only.** All ten tools are
+`get_*` / `list_*` — no create, deploy, or env-write — so the steps below are
+dashboard work. That is the documented upstream state (handbook §2.2), not a
+token scope problem.
+
+Today Coolify owes The Pile exactly one thing: **cookieless analytics**.
+Postgres, the pollers and the LLM proxy belong to Wave 2+ games that do not
+exist yet — do not provision them now.
+
+### Umami
+
+Chosen over Plausible CE because Plausible needs Postgres *and* ClickHouse,
+which is a lot of resident memory for one Tier 0 game's pageview counter. Umami
+needs Postgres alone and is equally cookieless — no consent banner either way.
+
+Routing goes **through Traefik**, like `refcoach.sebis.net` already does. Do not
+tunnel or publish the app port directly: Traefik terminates TLS and routes by
+`Host` header, and bypassing it means bypassing Cloudflare too.
+
+1. Coolify → the Umami resource → **Domains** → `https://analytics.sebis.net`
+   → **Save**, then **Redeploy**. This is the step that makes Coolify write the
+   Traefik labels; without it Traefik has no router for the hostname and answers
+   404 no matter what DNS or the tunnel say.
+2. If the hostname goes through the Cloudflare Tunnel, its service URL must be
+   **`http://localhost:80`** (Traefik), not the app's own port. Traefik picks the
+   container from the `Host` header, which cloudflared preserves.
+3. Remove the direct port publish once Traefik serves it, so Umami is not
+   reachable by raw IP:port around Cloudflare.
+4. Log in and **change the default `admin` / `umami` password immediately**.
+5. Settings → Websites → add `sebis.net`, copy the website ID.
+6. Paste it into `PILE_ANALYTICS_WEBSITE_ID` in `analytics.js` — in
+   `shell/`, `template/` **and** `games/terms/`. The shell is copied, not
+   shared (`.claude/rules/games.md`), so all three need it.
+
+Until step 6 the beacon returns immediately and sends nothing. That is
+deliberate: better to count nothing than to fire a request at a half-configured
+endpoint on every pageview.
+
+Expect adblockers to eat a chunk of these beacons. Fine for the three numbers in
+handbook §8 — they are ratios, not absolute counts.
+
+### Debugging a hostname that will not route
+
+Ask Traefik directly, bypassing DNS and the tunnel:
+
+```sh
+curl -sS -o /dev/null -w "%{http_code}\n" -H "Host: analytics.sebis.net" http://<server-ip>/
+```
+
+- **404** → Traefik has no router for that host. The domain is not set on the
+  Coolify resource, or it was set without a redeploy. Fix it in Coolify; DNS and
+  tunnel config are not the problem.
+- **502** on the public hostname but 404 here → the tunnel is reaching an origin
+  that is not answering, usually because its service URL points at an app port
+  instead of Traefik.
+- **200/302** → Traefik is fine; the problem is DNS, the tunnel route, or Access.
+
+## Hygiene
+
+- **Ports 3000 and 8000 are open on the public IP.** That bypasses Cloudflare
+  entirely — and in particular, any Access policy on `coolify.sebis.net` is
+  worthless while the dashboard also answers on `<ip>:8000`. Close both at the
+  firewall and let Traefik be the only public listener.
+- **The Coolify dashboard needs Cloudflare Access.** The tunnel hides the origin
+  but does not authenticate; `coolify.sebis.net` serves a login page to anyone.
+  Add a Zero Trust self-hosted app with an `Allow` policy on your own email.
+  Coolify has a CVE on record (handbook §1.3), so its own login should not be
+  the only gate.
+  **Add a second app for `coolify.sebis.net/api` and `/mcp` with a `Bypass`
+  policy** — those are token-authenticated, and the more specific app wins.
+  Without it, Access breaks the Coolify MCP server in `.mcp.json`.
+- **The server has logged four unreachable events** (`unreachable_count: 4`).
+  Harmless while nothing depends on it; check before the first Tier 2 game.

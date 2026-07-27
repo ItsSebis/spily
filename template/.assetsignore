@@ -1,0 +1,13 @@
+# assets.directory is the game directory itself, so without this file
+# everything here ships publicly — including test.spec.ts, which spells out
+# the whole clause ladder and spoils the game for anyone who opens it.
+wrangler.jsonc
+worker.js
+test.spec.ts
+deploy-workflow.yml
+SHIPPED
+.assetsignore
+.wrangler
+**/node_modules
+**/.DS_Store
+**/.git

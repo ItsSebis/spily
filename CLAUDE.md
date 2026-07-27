@@ -18,6 +18,7 @@ A neal.fun-style portfolio of browser toys, shipped one at a time. Full spec: `d
 - `.claude/agents/source-verifier.md` — verifies data claims against primary sources.
 - `.mcp.json` — Coolify + Cloudflare MCP servers.
 - `docs/pile-handbook.md` — the full spec: hosting split, roadmap, data contract, ops/legal checklist.
+- `docs/deploy.md` — the deploy runbook: routes, the `--env production` guard rail, Coolify steps.
 
 ## Working habits
 

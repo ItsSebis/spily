@@ -1,0 +1,17 @@
+# Unlike a game, the site is not frozen — the index page changes every time a
+# game ships, so it always revalidates.
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  X-Frame-Options: SAMEORIGIN
+  Cache-Control: public, max-age=0, must-revalidate
+
+/*.css
+  Cache-Control: public, max-age=3600
+
+# og.png is refetched by every crawler that sees a shared link.
+/*.png
+  Cache-Control: public, max-age=86400
+
+/*.svg
+  Cache-Control: public, max-age=86400
