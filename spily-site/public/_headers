@@ -1,5 +1,7 @@
-# Unlike a game, the site is not frozen — the index page changes every time a
-# game ships, so it always revalidates.
+# The site is not frozen — the index page changes every time a game ships.
+# Nothing here is immutable: filenames are unversioned and there is no build
+# step to hash them, so `immutable` would just mean the edge serves stale bytes
+# after a deploy.
 /*
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
@@ -7,9 +9,8 @@
   Cache-Control: public, max-age=0, must-revalidate
 
 /*.css
-  Cache-Control: public, max-age=3600
+  Cache-Control: public, max-age=300, must-revalidate
 
-# og.png is refetched by every crawler that sees a shared link.
 /*.png
   Cache-Control: public, max-age=86400
 

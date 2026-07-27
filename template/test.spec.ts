@@ -71,6 +71,24 @@ test("has the share metadata a link preview needs", async ({ page }) => {
   expect(response.headers()["content-type"]).toContain("image/png");
 });
 
+// Filenames here are unversioned and there is no build step to hash them, so
+// "immutable" would leave the edge serving old bytes after a deploy — which
+// once silently served a stale analytics.js for a year's worth of TTL, and
+// would make an emergency fix to a shipped game undeliverable.
+test("does not cache unversioned assets as immutable", async ({ page }) => {
+  for (const path of ["/analytics.js", "/shell.css"]) {
+    const response = await page.request.get(path);
+    expect(response.status()).toBe(200);
+    const cacheControl = response.headers()["cache-control"] ?? "";
+    expect(cacheControl, `${path} must not be immutable`).not.toContain(
+      "immutable",
+    );
+    expect(cacheControl, `${path} must be revalidated`).toContain(
+      "must-revalidate",
+    );
+  }
+});
+
 // assets.directory is the game directory itself, so anything not excluded by
 // .assetsignore ships publicly — including this file, which spells out the
 // game's solution. Never delete this test.

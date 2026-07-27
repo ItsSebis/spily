@@ -1,5 +1,14 @@
-# Games are frozen once shipped, so their CSS/JS can be cached hard. The HTML
-# is kept revalidating so the entry point stays fixable without a rename.
+# Caching policy for a game's assets.
+#
+# NOT "immutable", even though a shipped game never changes: filenames here are
+# unversioned (terms.js, not terms.a1b2c3.js), and there is no build step to hash
+# them. `immutable` on an unversioned name means the edge keeps serving the old
+# bytes after a deploy — which makes an emergency fix to a shipped game
+# undeliverable, and handbook §4.1 explicitly allows fixing a game that is
+# actually broken.
+#
+# So: cacheable, but revalidating. ETags make the revalidation a cheap 304, and
+# a deploy is visible within minutes instead of within a year.
 /*
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
@@ -12,15 +21,15 @@
   Cache-Control: public, max-age=0, must-revalidate
 
 /*.css
-  Cache-Control: public, max-age=31536000, immutable
+  Cache-Control: public, max-age=300, must-revalidate
 
 /*.js
-  Cache-Control: public, max-age=31536000, immutable
+  Cache-Control: public, max-age=300, must-revalidate
 
-# og.png is refetched by every crawler that sees a shared link, and never
-# changes once the game is frozen.
+# Link-preview crawlers refetch these rarely, and a stale share image is
+# harmless in a way that stale JS is not.
 /*.png
-  Cache-Control: public, max-age=31536000, immutable
+  Cache-Control: public, max-age=86400
 
 /*.svg
-  Cache-Control: public, max-age=31536000, immutable
+  Cache-Control: public, max-age=86400
