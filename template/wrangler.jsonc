@@ -1,11 +1,44 @@
 {
   "$schema": "../node_modules/wrangler/config-schema.json",
-  // new-game skill: set this to the game's slug, e.g. "terms-and-conditions"
-  "name": "GAME_SLUG",
+
+  // Top level is the local/dev shape: GAME_PREFIX empty, so worker.js is a
+  // no-op and "/" maps straight to index.html — which is what Playwright and
+  // `wrangler dev` expect. The "-dev" name is deliberate: a bare
+  // `wrangler deploy` (without --env production) then cannot overwrite the
+  // live game.
+  // new-game skill: replace GAME_SLUG throughout this file with the game's slug.
+  "name": "GAME_SLUG-dev",
   "compatibility_date": "2026-07-25",
+  "main": "worker.js",
+  "observability": { "enabled": true },
   "assets": {
     "directory": "./",
+    "binding": "ASSETS",
   },
-  // Production route/custom-domain wiring (e.g. routes: ["thepile.example/games/GAME_SLUG/*"])
-  // is added per game at real deploy time, not here.
+  "vars": {
+    "GAME_PREFIX": "",
+  },
+
+  // Production: deploy with
+  //   npx wrangler deploy --config games/GAME_SLUG/wrangler.jsonc --env production
+  // `name`, `vars` and `routes` are non-inheritable in Wrangler, so they are
+  // repeated here rather than merged from above.
+  "env": {
+    "production": {
+      "name": "GAME_SLUG",
+      "vars": {
+        // Must match the route prefix below — worker.js strips it so the
+        // game's assets, which match on pathname 1:1, still resolve.
+        "GAME_PREFIX": "/games/GAME_SLUG",
+      },
+      "routes": [
+        // Both entries are needed: "/games/GAME_SLUG/*" does not match the
+        // slashless "/games/GAME_SLUG", and that is the URL people type and
+        // share. worker.js 301s it to the trailing-slash form.
+        { "pattern": "sebis.net/games/GAME_SLUG", "zone_name": "sebis.net" },
+        { "pattern": "sebis.net/games/GAME_SLUG/*", "zone_name": "sebis.net" },
+      ],
+      "observability": { "enabled": true },
+    },
+  },
 }

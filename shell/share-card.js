@@ -27,7 +27,7 @@ function renderShareCard(canvas, options) {
 
   ctx.fillStyle = "#9a9aa2";
   ctx.font = "28px system-ui, sans-serif";
-  ctx.fillText("thepile.example", 80, canvas.height - 60);
+  ctx.fillText("sebis.net", 80, canvas.height - 60);
 
   return canvas;
 }

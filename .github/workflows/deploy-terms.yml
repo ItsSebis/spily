@@ -1,0 +1,50 @@
+# Deploys the "terms" game.
+#
+# One workflow per game (see deploy-site.yml for why). The paths filter is also
+# what keeps shipped games frozen in practice: a frozen game's files never
+# change, so its workflow never runs, so it is never redeployed — handbook §3 as
+# configuration rather than as good intentions.
+name: Deploy terms
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "games/terms/**"
+      - ".github/workflows/deploy-terms.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-terms
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - run: npx playwright install --with-deps chromium
+
+      # The gate. playwright.config.ts starts its own `wrangler dev` and already
+      # has reuseExistingServer: !process.env.CI, so CI gets a clean server.
+      # A red test here means no deploy happens at all.
+      - name: Smoke test
+        run: npx playwright test
+        env:
+          GAME_DIR: games/terms
+
+      - uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: 50fc7af9b9f3e256b5662c3cf6227ad4
+          command: deploy --config games/terms/wrangler.jsonc --env production
