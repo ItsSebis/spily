@@ -15,11 +15,33 @@ refcoach.sebis.net           → Coolify              (unrelated, pre-existing)
 ```
 
 The apex is a **Custom Domain**, not a `sebis.net/*` route: Cloudflare creates
-the DNS record and certificate itself, so nothing has to be added by hand and
-nothing on the VPS is involved. Games keep normal routes and still win — a route
-runs *before* the Custom Domain worker, which sits behind it as the origin.
-Since each game answers from its own assets binding, `spily-site` is never
-reached for a game URL.
+the DNS record and certificate itself, so nothing on the VPS is involved. Games
+keep normal routes and still win — a route runs *before* the Custom Domain
+worker, which sits behind it as the origin. Since each game answers from its own
+assets binding, `spily-site` is never reached for a game URL.
+
+### The apex needs a manual A record
+
+Adding the Custom Domain created an **AAAA record only**. The apex therefore
+answered nothing over IPv4, which is most visitors — while every other hostname
+on the zone (`refcoach`, `coolify`, `analytics`) answers both A and AAAA.
+
+So the apex needs a proxied `A` record for `@` pointing at `192.0.2.0`, the
+reserved originless placeholder, alongside the AAAA record the Custom Domain
+created. Because the record is proxied the Worker intercepts first and the
+address is never contacted.
+
+Worth knowing because the failure looks like a broken deploy and is not one. To
+tell the two apart, force the IPv4 edge and keep SNI intact:
+
+```sh
+curl -sS -o /dev/null -w "%{http_code}\n" \
+  --resolve sebis.net:443:104.21.84.215 https://sebis.net/
+```
+
+200 there while plain `curl https://sebis.net/` cannot connect means the Worker
+is fine and the problem is purely DNS. Compare `dig +short <host> A` against a
+hostname that works.
 
 No game depends on Coolify. The analytics beacon is fire-and-forget, swallows
 its own errors, and no-ops entirely while its website ID is unset — so the box
