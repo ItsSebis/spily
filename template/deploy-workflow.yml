@@ -47,6 +47,7 @@ jobs:
         run: npx playwright test
         env:
           GAME_DIR: games/GAME_SLUG
+          WRANGLER_SEND_METRICS: false
 
       - uses: cloudflare/wrangler-action@v3
         with:
